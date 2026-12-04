@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rastreador de Status &amp; Cooldowns RPG</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body class="min-h-screen antialiased selection:bg-indigo-500/30 text-sm">
+  <div class="max-w-6xl mx-auto px-3 py-3 sm:px-5 space-y-2.5">
+
+    <!-- Header & Turn Control (Compacto e Horizontal) -->
+    <header class="bg-slate-900/85 border border-slate-800/90 rounded-xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-lg bg-indigo-500/15 border border-indigo-500/30 flex items-center justify-center text-indigo-400 shrink-0">
+          <i data-lucide="swords" class="w-4 h-4"></i>
+        </div>
+        <div class="flex items-baseline gap-2 flex-wrap">
+          <h1 class="text-sm sm:text-base font-bold text-white tracking-tight">Painel RPG</h1>
+          <span class="hidden sm:inline text-xs text-slate-400">Status, Refinamento, DC &amp; Cooldowns</span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 sm:gap-2">
+        <div class="bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1 flex items-center gap-1.5">
+          <span class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Turno</span>
+          <span id="turn-display" class="text-sm font-bold text-indigo-400 tabular-nums">1</span>
+        </div>
+
+        <button id="btn-undo-turn" type="button" title="Desfazer último turno" class="px-2.5 py-1.5 rounded-lg bg-slate-800/90 hover:bg-slate-700 disabled:opacity-35 disabled:pointer-events-none text-slate-200 text-xs font-medium border border-slate-700/80 transition flex items-center gap-1">
+          <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline">Desfazer</span>
+        </button>
+
+        <button id="btn-next-turn" type="button" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 active:scale-[0.98] text-white text-xs font-semibold transition flex items-center gap-1.5">
+          <i data-lucide="fast-forward" class="w-3.5 h-3.5"></i>
+          <span>Passar 1 Turno</span>
+        </button>
+
+        <button id="btn-open-reset" type="button" title="Resetar combate" class="p-1.5 rounded-lg bg-slate-800/70 hover:bg-rose-950/60 hover:text-rose-300 text-slate-400 border border-slate-700/70 transition">
+          <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+        </button>
+      </div>
+    </header>
+
+    <!-- Combatants Selector Bar (Meu Personagem + até 3 Oponentes em linha horizontal única) -->
+    <section aria-label="Seleção de Combatentes" class="flex flex-col lg:flex-row items-stretch lg:items-center gap-2">
+      <div id="combatants-overview" class="flex-1 grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
+      <button id="btn-add-opponent" type="button" class="px-3 py-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-slate-300 text-xs font-medium border border-slate-800 transition flex items-center justify-center gap-1.5 shrink-0 disabled:opacity-35 disabled:pointer-events-none">
+        <i data-lucide="user-plus" class="w-3.5 h-3.5 text-rose-400"></i>
+        <span>+ Oponente (<span id="opponent-count">1</span>/3)</span>
+      </button>
+    </section>
+
+    <!-- Active Combatant: Status & Calculadora -->
+    <main class="space-y-2.5">
+      <section class="bg-slate-900/85 border border-slate-800/90 rounded-xl p-3 space-y-2.5">
+        <!-- Nome & Remover Oponente -->
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 flex-1 min-w-0">
+            <span id="active-role-badge" class="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider shrink-0"></span>
+            <input id="active-name-input" type="text" maxlength="40" aria-label="Nome do combatente" class="bg-slate-950/70 border border-slate-800 focus:border-indigo-500 focus:outline-none rounded-lg px-2.5 py-1 text-sm font-bold text-white w-full sm:max-w-xs" />
+          </div>
+          <button id="btn-remove-opponent" type="button" class="hidden px-2.5 py-1 rounded-lg bg-rose-950/40 hover:bg-rose-900/60 text-rose-300 border border-rose-800/50 text-[11px] font-semibold transition items-center gap-1 shrink-0">
+            <i data-lucide="user-minus" class="w-3 h-3"></i>
+            <span>Remover</span>
+          </button>
+        </div>
+
+        <!-- 3 Status Cards em linha horizontal compacta: E.A, Vida, Sangue -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+          <!-- E.A -->
+          <div class="bg-slate-950/60 border border-slate-800/90 rounded-lg px-3 py-2 space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-cyan-300 flex items-center gap-1.5">
+                <i data-lucide="sparkles" class="w-3.5 h-3.5 text-cyan-400"></i> E.A
+              </span>
+              <span id="ea-pct-label" class="text-[11px] font-semibold text-cyan-400/80 tabular-nums">100%</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <div class="flex-1 flex items-center bg-slate-900 border border-slate-800 rounded-md px-2 py-1">
+                <span class="text-[10px] text-slate-500 mr-1.5">Atual</span>
+                <input id="stat-ea-current" type="number" step="any" aria-label="E.A Atual" class="w-full bg-transparent text-sm font-bold text-white focus:outline-none tabular-nums" />
+              </div>
+              <span class="text-slate-600 text-xs">/</span>
+              <div class="flex-1 flex items-center bg-slate-900 border border-slate-800 rounded-md px-2 py-1">
+                <span class="text-[10px] text-slate-500 mr-1.5">Máx</span>
+                <input id="stat-ea-max" type="number" min="1" step="any" aria-label="E.A Máximo" class="w-full bg-transparent text-sm font-medium text-slate-300 focus:outline-none tabular-nums" />
+              </div>
+            </div>
+            <div class="h-1 bg-slate-800 rounded-full overflow-hidden">
+              <div id="ea-bar" class="h-full bg-cyan-400 transition-all duration-300" style="width: 100%"></div>
+            </div>
+          </div>
+
+          <!-- Vida -->
+          <div class="bg-slate-950/60 border border-slate-800/90 rounded-lg px-3 py-2 space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-emerald-300 flex items-center gap-1.5">
+                <i data-lucide="heart" class="w-3.5 h-3.5 text-emerald-400"></i> Vida
+              </span>
+              <span id="vida-pct-label" class="text-[11px] font-semibold text-emerald-400/80 tabular-nums">100%</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <div class="flex-1 flex items-center bg-slate-900 border border-slate-800 rounded-md px-2 py-1">
+                <span class="text-[10px] text-slate-500 mr-1.5">Atual</span>
+                <input id="stat-vida-current" type="number" step="any" aria-label="Vida Atual" class="w-full bg-transparent text-sm font-bold text-white focus:outline-none tabular-nums" />
+              </div>
+              <span class="text-slate-600 text-xs">/</span>
+              <div class="flex-1 flex items-center bg-slate-900 border border-slate-800 rounded-md px-2 py-1">
+                <span class="text-[10px] text-slate-500 mr-1.5">Máx</span>
+                <input id="stat-vida-max" type="number" min="1" step="any" aria-label="Vida Máxima" class="w-full bg-transparent text-sm font-medium text-slate-300 focus:outline-none tabular-nums" />
+              </div>
+            </div>
+            <div class="h-1 bg-slate-800 rounded-full overflow-hidden">
+              <div id="vida-bar" class="h-full bg-emerald-400 transition-all duration-300" style="width: 100%"></div>
+            </div>
+          </div>
+
+          <!-- Sangue -->
+          <div class="bg-slate-950/60 border border-slate-800/90 rounded-lg px-3 py-2 space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-rose-300 flex items-center gap-1.5">
+                <i data-lucide="droplet" class="w-3.5 h-3.5 text-rose-400"></i> Sangue
+              </span>
+              <span id="sangue-pct-label" class="text-[11px] font-semibold text-rose-400/80 tabular-nums">100%</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <div class="flex-1 flex items-center bg-slate-900 border border-slate-800 rounded-md px-2 py-1">
+                <span class="text-[10px] text-slate-500 mr-1.5">Atual</span>
+                <input id="stat-sangue-current" type="number" step="any" aria-label="Sangue Atual" class="w-full bg-transparent text-sm font-bold text-white focus:outline-none tabular-nums" />
+              </div>
+              <span class="text-slate-600 text-xs">/</span>
+              <div class="flex-1 flex items-center bg-slate-900 border border-slate-800 rounded-md px-2 py-1">
+                <span class="text-[10px] text-slate-500 mr-1.5">Máx</span>
+                <input id="stat-sangue-max" type="number" min="1" step="any" aria-label="Sangue Máximo" class="w-full bg-transparent text-sm font-medium text-slate-300 focus:outline-none tabular-nums" />
+              </div>
+            </div>
+            <div class="h-1 bg-slate-800 rounded-full overflow-hidden">
+              <div id="sangue-bar" class="h-full bg-rose-400 transition-all duration-300" style="width: 100%"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Calculadora de Status (E.A com Refinamento + Vida + Sangue + 1 botão Subtrair e 1 Somar) -->
+        <div class="bg-slate-950/60 border border-slate-800/90 rounded-lg px-3 py-2 flex flex-col lg:flex-row lg:items-center gap-2.5">
+          <div class="flex-1 flex flex-wrap items-center gap-2">
+            <span class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider flex items-center gap-1 shrink-0">
+              <i data-lucide="calculator" class="w-3.5 h-3.5 text-indigo-400"></i> Calc
+            </span>
+
+            <!-- E.A + Refinamento (APENAS E.A) -->
+            <div class="flex items-center bg-slate-900 border border-cyan-500/30 rounded-lg px-2 py-1 w-28">
+              <span class="text-[10px] font-bold text-cyan-300 mr-1.5">E.A</span>
+              <input id="calc-ea-amount" type="number" min="0" step="any" value="0" placeholder="0" aria-label="Valor de E.A" class="w-full bg-transparent text-xs font-bold text-white focus:outline-none tabular-nums" />
+            </div>
+
+            <div class="flex items-center bg-slate-900 border border-cyan-500/40 rounded-lg overflow-hidden">
+              <span class="pl-2 pr-1 text-[10px] font-semibold text-cyan-300">Refinamento</span>
+              <button id="btn-ref-minus" type="button" aria-label="Diminuir refinamento" class="px-1.5 py-1 bg-slate-800/80 hover:bg-slate-700 text-slate-200 font-bold text-xs transition">-</button>
+              <input id="calc-ea-refinamento" type="number" min="0" max="100" step="1" value="0" aria-label="Refinamento (%)" class="w-9 bg-transparent text-center py-1 text-xs font-bold text-cyan-300 focus:outline-none tabular-nums" />
+              <span class="pr-1.5 text-[11px] font-bold text-cyan-400">%</span>
+              <button id="btn-ref-plus" type="button" aria-label="Aumentar refinamento" class="px-1.5 py-1 bg-slate-800/80 hover:bg-slate-700 text-slate-200 font-bold text-xs transition">+</button>
+            </div>
+
+            <!-- Vida -->
+            <div class="flex items-center bg-slate-900 border border-emerald-500/30 rounded-lg px-2 py-1 w-28">
+              <span class="text-[10px] font-bold text-emerald-300 mr-1.5">Vida</span>
+              <input id="calc-vida-amount" type="number" min="0" step="any" value="0" placeholder="0" aria-label="Valor de Vida" class="w-full bg-transparent text-xs font-bold text-white focus:outline-none tabular-nums" />
+            </div>
+
+            <!-- Sangue -->
+            <div class="flex items-center bg-slate-900 border border-rose-500/30 rounded-lg px-2 py-1 w-28">
+              <span class="text-[10px] font-bold text-rose-300 mr-1.5">Sangue</span>
+              <input id="calc-sangue-amount" type="number" min="0" step="any" value="0" placeholder="0" aria-label="Valor de Sangue" class="w-full bg-transparent text-xs font-bold text-white focus:outline-none tabular-nums" />
+            </div>
+
+            <span id="ea-preview-text" class="text-[11px] font-medium text-cyan-300/90 tabular-nums">Efetivo E.A: 0</span>
+          </div>
+
+          <!-- Apenas 1 botão Subtrair e 1 botão Somar -->
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button id="btn-calc-sub" type="button" class="py-1.5 px-3 rounded-lg bg-rose-600/90 hover:bg-rose-500 text-white text-xs font-semibold transition flex items-center gap-1">
+              <i data-lucide="minus" class="w-3.5 h-3.5"></i>
+              <span>Subtrair</span>
+            </button>
+            <button id="btn-calc-add" type="button" class="py-1.5 px-3 rounded-lg bg-emerald-600/90 hover:bg-emerald-500 text-white text-xs font-semibold transition flex items-center gap-1">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+              <span>Somar</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Habilidades (embaixo da calculadora e dos status, compacta e horizontal) -->
+      <section class="bg-slate-900/85 border border-slate-800/90 rounded-xl p-3 space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-xs sm:text-sm font-bold text-white flex items-center gap-1.5">
+            <i data-lucide="zap" class="w-4 h-4 text-amber-400"></i>
+            <span>Habilidades de <span id="skills-owner-name" class="text-indigo-400"></span></span>
+          </h2>
+          <span class="text-[11px] text-slate-400">Ativar gasta 1 uso &rarr; DC cai por turno &rarr; DC 0 inicia a recarga (CD)</span>
+        </div>
+
+        <!-- Form Horizontal para Catalogar Nova Habilidade -->
+        <form id="add-skill-form" class="flex flex-wrap sm:flex-nowrap items-center gap-2 bg-slate-950/60 border border-slate-800/90 rounded-lg p-2">
+          <input id="new-skill-name" type="text" required maxlength="60" placeholder="Nome da habilidade..." aria-label="Nome da Habilidade" class="flex-1 min-w-[160px] bg-slate-900 border border-slate-800 focus:border-indigo-500 focus:outline-none rounded-md px-2.5 py-1 text-xs text-white" />
+          <div class="flex items-center bg-slate-900 border border-slate-800 rounded-md px-2 py-1 w-24 shrink-0">
+            <span class="text-[10px] font-semibold text-emerald-400 mr-1.5">DC</span>
+            <input id="new-skill-dc" type="number" min="0" step="1" value="0" aria-label="DC inicial" class="w-full bg-transparent text-xs font-bold text-white focus:outline-none tabular-nums" />
+          </div>
+          <div class="flex items-center bg-slate-900 border border-slate-800 rounded-md px-2 py-1 w-28 shrink-0" title="Recarga base: turnos de espera depois que o DC chega a 0">
+            <span class="text-[10px] font-semibold text-amber-400 mr-1.5">Recarga</span>
+            <input id="new-skill-cd" type="number" min="0" step="1" value="3" aria-label="Recarga base" class="w-full bg-transparent text-xs font-bold text-white focus:outline-none tabular-nums" />
+          </div>
+          <div class="flex items-center bg-slate-900 border border-slate-800 rounded-md px-2 py-1 w-36 shrink-0">
+            <span class="text-[10px] font-semibold text-indigo-300 mr-1.5 whitespace-nowrap">Usos p. Batalha</span>
+            <input id="new-skill-uses" type="number" min="0" step="1" value="3" aria-label="Usos por Batalha" class="w-full bg-transparent text-xs font-bold text-white focus:outline-none tabular-nums" />
+          </div>
+          <button type="submit" class="py-1 px-3 rounded-md bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition flex items-center gap-1 shrink-0">
+            <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i>
+            <span>Catalogar</span>
+          </button>
+        </form>
+
+        <!-- Lista de Habilidades Catalogadas -->
+        <div id="skills-list" class="space-y-1.5"></div>
+      </section>
+
+      <!-- Registro de Contas nos Status (abaixo das habilidades) -->
+      <section class="bg-slate-900/85 border border-slate-800/90 rounded-xl p-3 space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-xs sm:text-sm font-bold text-white flex items-center gap-1.5">
+            <i data-lucide="history" class="w-4 h-4 text-cyan-400"></i>
+            <span>Registro de Contas nos Status</span>
+          </h2>
+          <button id="btn-clear-logs" type="button" class="px-2 py-1 rounded-md bg-slate-800/80 hover:bg-slate-700 disabled:opacity-35 disabled:pointer-events-none text-slate-300 text-[11px] font-medium border border-slate-700/70 transition">
+            Limpar
+          </button>
+        </div>
+        <div id="status-logs-list" class="space-y-1 max-h-48 overflow-y-auto pr-0.5"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Modal de Confirmação de Reset -->
+  <div id="reset-modal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-xl max-w-sm w-full p-4 space-y-3 shadow-2xl">
+      <div class="flex items-center gap-2 text-rose-400">
+        <i data-lucide="alert-triangle" class="w-4 h-4"></i>
+        <h3 class="text-sm font-bold text-white">Resetar Combate?</h3>
+      </div>
+      <p class="text-xs text-slate-300">Isso voltará o turno para 1 e restaurará os status e habilidades padrão. Deseja continuar?</p>
+      <div class="flex justify-end gap-2">
+        <button id="btn-cancel-reset" type="button" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium transition">Cancelar</button>
+        <button id="btn-confirm-reset" type="button" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold transition">Resetar Tudo</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast de Feedback -->
+  <div id="toast" class="pointer-events-none fixed bottom-4 right-4 z-50 opacity-0 translate-y-2 transition-all duration-200 bg-slate-800 border border-slate-700 text-slate-100 text-xs font-medium px-3 py-2 rounded-lg shadow-xl"></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
